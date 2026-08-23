@@ -1,100 +1,54 @@
-# Web Vulnerability Scanner
+# WebVul-Scanner — Defensive Baseline Refresh
 
-A simple web tool to check for basic web security vulnerabilities such as SQL Injection, Cross-Site Scripting (XSS), and Directory Traversal.
+WebVul-Scanner began as a small Flask prototype that sent SQL-injection, reflected-XSS and directory-traversal payloads. The 2026 maintenance branch replaces those unreliable active probes with a **defensive HTTP response-metadata baseline**.
 
-## Table of Contents
+## What the refreshed scanner does
 
-- [Description](#description)
-- [Features](#features)
-- [Prerequisites](#prerequisites)
-- [Installation](#installation)
-- [Usage](#usage)
-- [Project Structure](#project-structure)
-- [Contributing](#contributing)
+- validates HTTP/HTTPS URLs;
+- requires an explicit authorization confirmation in the local web UI;
+- performs metadata-oriented GET requests with an 8-second timeout;
+- follows at most three redirects and only on the same host/port;
+- blocks HTTPS-to-HTTP downgrade redirects;
+- checks for common response security headers;
+- reports basic cookie-attribute warnings;
+- records whether a `Server` header is exposed;
+- returns observations rather than claiming that a site is vulnerable or safe.
 
+## What it deliberately does not do
 
-## Description
+The maintained scanner does **not** send SQL injection, XSS, directory traversal, fuzzing, brute-force or content-discovery payloads. The historical probe modules remain only as compatibility shims and return `NOT_TESTED`.
 
-This project is a simple Web Vulnerability Scanner developed using Flask and Python. It allows users to input a URL and checks for vulnerabilities such as SQL Injection, XSS, and Directory Traversal.
+For active application-security testing, use a dedicated scanner or manual assessment only with explicit authorization.
 
-## Features
+## Local-only web UI
 
-- **SQL Injection Scan**: Checks if a URL is vulnerable to SQL Injection attacks.
-- **XSS Scan**: Checks if a URL is vulnerable to Cross-Site Scripting (XSS) attacks.
-- **Directory Traversal Scan**: Checks if a URL is vulnerable to Directory Traversal attacks.
+The development entry point binds to:
 
-## Prerequisites
+```text
+127.0.0.1:5000
+```
 
-Ensure the following packages are installed on your system:
+and runs with Flask debug mode disabled.
 
-- Python 3
-- Pip
-- Virtual Environment (optional but recommended)
-- Git
+## Requirements
 
-## Installation
+- Python 3.10+
 
-1. Clone the repository:
-   ```sh
-   git clone <repository-url>
-   cd web_vulnerability_scanner
+```bash
+python -m pip install -r requirements.txt
+python run.py
+```
 
-2. Create and activate a virtual environment (optional but recommended):
-   virtualenv venv
-   source venv/bin/activate
+Open `http://127.0.0.1:5000/`.
 
-3. Install the dependencies:
-    pip install -r requirements.txt
+## Tests
 
+```bash
+python -m unittest discover -s tests -v
+```
 
-# Usage
+The unit tests use mocks and do not perform real web scans.
 
-1. Start the Flask app:
-    python run.py
+## Interpretation
 
-2. Open your web browser and navigate to http://127.0.0.1:5000/.
-3. Enter a URL you want to scan and click on "Scan".
-
-
-# Project Structure
-  web_vulnerability_scanner/
-  │
-  ├── app/
-  │   ├── __init__.py
-  │   ├── routes.py
-  │   ├── static/
-  │   │   └── styles.css
-  │   └── templates/
-  │       └── index.html
-  │
-  ├── scanner/
-  │   ├── __init__.py
-  │   ├── sql_injection.py
-  │   ├── xss.py
-  │   ├── directory_traversal.py
-  │
-  ├── tests/
-  │   ├── __init__.py
-  │   ├── test_scanner.py
-  │
-  ├── run.py
-  └── requirements.txt
-
-    app/: Contains the Flask application and routes.
-    scanner/: Contains the scanner modules for SQL Injection, XSS, and Directory Traversal.
-    tests/: Contains tests for the scanner modules.
-    run.py: Starts the Flask application.
-    requirements.txt: Lists the Python dependencies.
-
-
-  # Contributing
-    Contributions are welcome! Please create an issue before making changes and open a pull request for your changes.
-
-  
-
-
-
-
-
-
-
+Missing headers and cookie-attribute warnings are configuration observations. Their presence or absence does not prove exploitable vulnerabilities, and a clean result does not demonstrate that an application is secure.
