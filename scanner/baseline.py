@@ -7,6 +7,7 @@ content-discovery payloads. It inspects HTTP response metadata only.
 from __future__ import annotations
 
 import ipaddress
+import socket
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit
 
@@ -72,6 +73,54 @@ def validate_url(url: str) -> str:
     return candidate
 
 
+def _assert_public_resolution(url: str) -> None:
+    """Reject targets whose current DNS resolution includes non-public addresses.
+
+    This check is repeated immediately before every outbound request, including
+    redirects. It reduces accidental/internal SSRF exposure. It is not a general
+    substitute for network-layer egress controls in hostile DNS environments.
+    """
+    parsed = urlsplit(url)
+    hostname = parsed.hostname
+    if not hostname:
+        raise ValueError("URL must include a hostname")
+
+    try:
+        literal = ipaddress.ip_address(hostname.rstrip("."))
+    except ValueError:
+        literal = None
+
+    if literal is not None:
+        if not literal.is_global:
+            raise ValueError("non-public literal IP targets are blocked by the web UI scanner")
+        return
+
+    port = parsed.port
+    if port is None:
+        port = 443 if parsed.scheme == "https" else 80
+
+    try:
+        resolved = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        raise ValueError("target hostname could not be resolved") from exc
+
+    if not resolved:
+        raise ValueError("target hostname did not resolve to an address")
+
+    seen: set[str] = set()
+    for _family, _socktype, _proto, _canonname, sockaddr in resolved:
+        raw_address = str(sockaddr[0]).split("%", 1)[0]
+        if raw_address in seen:
+            continue
+        seen.add(raw_address)
+        try:
+            address = ipaddress.ip_address(raw_address)
+        except ValueError as exc:
+            raise ValueError("target hostname resolved to an invalid address") from exc
+        if not address.is_global:
+            raise ValueError("target hostname resolves to a non-public address")
+
+
 def _same_origin_redirect(current_url: str, location: str) -> str:
     redirected = validate_url(urljoin(current_url, location))
     current = urlsplit(current_url)
@@ -119,6 +168,7 @@ def scan(url: str, *, session: requests.Session | None = None) -> BaselineResult
     redirect_count = 0
 
     while True:
+        _assert_public_resolution(current_url)
         response = client.get(
             current_url,
             allow_redirects=False,
