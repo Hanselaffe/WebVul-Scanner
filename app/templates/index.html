@@ -3,25 +3,60 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Web Vulnerability Scanner</title>
+    <title>Web Security Baseline Scanner</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
 </head>
 <body>
     <div class="container">
-        <h1>Web Vulnerability Scanner</h1>
-        <form method="post" action="/scan">
-            <input type="text" name="url" placeholder="Enter URL" required>
-            <button type="submit">Scan</button>
+        <h1>Web Security Baseline Scanner</h1>
+        <p>This maintenance version performs response-metadata checks only. It does not send SQL-injection, XSS, traversal, fuzzing, brute-force, or content-discovery payloads.</p>
+
+        <form method="post" action="{{ url_for('main.scan') }}">
+            <input type="url" name="url" value="{{ url or '' }}" placeholder="https://example.com" maxlength="2048" required>
+            <label>
+                <input type="checkbox" name="authorized" value="yes" required>
+                I am authorized to assess this URL.
+            </label>
+            <button type="submit">Run baseline check</button>
         </form>
+
+        {% if error %}
+            <p role="alert">{{ error }}</p>
+        {% endif %}
+
         {% if results %}
-            <h2>Scan Results:</h2>
-            <div class="results">
+            <h2>Observations</h2>
+            <ul>
+                <li>Status code: {{ results.status_code }}</li>
+                <li>Final URL: {{ results.final_url }}</li>
+                <li>Redirects followed: {{ results.redirect_count }}</li>
+                <li>Server header present: {{ 'Yes' if results.server_header_present else 'No' }}</li>
+            </ul>
+
+            <h3>Missing response headers</h3>
+            {% if results.missing_security_headers %}
                 <ul>
-                    <li><strong>SQL Injection:</strong> {{ results.sql_injection }}</li>
-                    <li><strong>XSS:</strong> {{ results.xss }}</li>
-                    <li><strong>Directory Traversal:</strong> {{ results.directory_traversal }}</li>
+                {% for header in results.missing_security_headers %}
+                    <li>{{ header }}</li>
+                {% endfor %}
                 </ul>
-            </div>
+            {% else %}
+                <p>No header gaps detected in the configured baseline.</p>
+            {% endif %}
+
+            <h3>Cookie observations</h3>
+            {% if results.cookie_warnings %}
+                <ul>
+                {% for warning in results.cookie_warnings %}
+                    <li>{{ warning }}</li>
+                {% endfor %}
+                </ul>
+            {% else %}
+                <p>No cookie-attribute warnings detected from the response metadata.</p>
+            {% endif %}
+
+            <p>{{ results.scope }}</p>
+            <p><strong>These observations do not prove that the application is secure or vulnerable.</strong></p>
         {% endif %}
     </div>
 </body>

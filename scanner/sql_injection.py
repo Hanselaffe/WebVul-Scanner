@@ -1,14 +1,11 @@
-import requests
+"""Compatibility shim for the retired SQL-injection probe."""
 
-def scan(url):
-    payload = "' OR '1'='1"
-    vulnerable = False
+RETIRED_RESULT = (
+    "NOT_TESTED: the historical active SQL-injection payload probe was removed. "
+    "Use an authorized specialist scanner or manual assessment when active testing is required."
+)
 
-    try:
-        response = requests.get(url + payload)
-        if "syntax" in response.text.lower():
-            vulnerable = True
-    except:
-        pass
 
-    return "Vulnerable" if vulnerable else "Not Vulnerable"
+def scan(url: str) -> str:
+    del url
+    return RETIRED_RESULT

@@ -1,14 +1,11 @@
-import requests
+"""Compatibility shim for the retired reflected-XSS probe."""
 
-def scan(url):
-    payload = "<script>alert('XSS')</script>"
-    vulnerable = False
+RETIRED_RESULT = (
+    "NOT_TESTED: the historical active XSS reflection payload probe was removed. "
+    "Use an authorized specialist scanner or manual assessment when active testing is required."
+)
 
-    try:
-        response = requests.get(url + payload)
-        if payload in response.text:
-            vulnerable = True
-    except:
-        pass
 
-    return "Vulnerable" if vulnerable else "Not Vulnerable"
+def scan(url: str) -> str:
+    del url
+    return RETIRED_RESULT

@@ -1,14 +1,11 @@
-import requests
+"""Compatibility shim for the retired directory-traversal probe."""
 
-def scan(url):
-    payload = "../../../../etc/passwd"
-    vulnerable = False
+RETIRED_RESULT = (
+    "NOT_TESTED: the historical active directory-traversal payload probe was removed. "
+    "Use an authorized specialist scanner or manual assessment when active testing is required."
+)
 
-    try:
-        response = requests.get(url + payload)
-        if "root:" in response.text:
-            vulnerable = True
-    except:
-        pass
 
-    return "Vulnerable" if vulnerable else "Not Vulnerable"
+def scan(url: str) -> str:
+    del url
+    return RETIRED_RESULT
