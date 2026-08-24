@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import socket
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from app import create_app
 from scanner import baseline, directory_traversal, sql_injection, xss
@@ -16,6 +17,21 @@ class BaselineTests(unittest.TestCase):
 
     def test_validate_url_allows_public_https_hostname(self) -> None:
         self.assertEqual(baseline.validate_url("https://example.com/path"), "https://example.com/path")
+
+    def test_resolution_blocks_hostname_resolving_private(self) -> None:
+        with patch(
+            "scanner.baseline.socket.getaddrinfo",
+            return_value=[(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))],
+        ):
+            with self.assertRaises(ValueError):
+                baseline._assert_public_resolution("https://example.com")
+
+    def test_resolution_allows_public_address(self) -> None:
+        with patch(
+            "scanner.baseline.socket.getaddrinfo",
+            return_value=[(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))],
+        ):
+            baseline._assert_public_resolution("https://example.com")
 
     def test_cross_host_redirect_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
@@ -50,7 +66,12 @@ class BaselineTests(unittest.TestCase):
         session = Mock()
         session.get.return_value = response
 
-        result = baseline.scan("https://example.com", session=session)
+        with patch(
+            "scanner.baseline.socket.getaddrinfo",
+            return_value=[(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))],
+        ):
+            result = baseline.scan("https://example.com", session=session)
+
         self.assertEqual(result.status_code, 200)
         _, kwargs = session.get.call_args
         self.assertTrue(kwargs["stream"])
